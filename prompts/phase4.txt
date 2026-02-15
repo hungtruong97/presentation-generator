@@ -1,0 +1,89 @@
+Given this presentation specification, generate a complete HTML file with embedded CSS and JavaScript to create presentation slides.
+
+Phase 2 (Content):
+{{phase2Output}}
+
+Phase 3 (Visual Direction):
+{{phase3Output}}
+
+STYLE GUIDE - Japanese Business Consulting:
+- **CRITICAL: Each slide MUST be exactly 1280px width × 720px height (16:9 ratio)**
+- **CRITICAL: ALL content MUST fit naturally within slide boundaries - do NOT use overflow:hidden**
+- **CRITICAL: Size all text, tables, and elements so they fit completely within the slide**
+- **CRITICAL: Each slide must be a separate <div class="slide"> element**
+- **CRITICAL: Only ONE slide visible at a time - all others must have display: none**
+- Brand color: #0070c0 (blue) for all accents
+- Blue title bar (height 60px) on every content slide with white text
+- Font: MS PGothic, Meiryo, or sans-serif fallback
+- White background for content areas
+- Blue gradient background for cover slide (dark #1a3a70 to light #6bb6ff)
+- Blue circle bullets for lists
+- Numbered blue circle badges for sequences
+- Large numbers: 48-60pt, blue, bold
+- Professional, clean, structured layout
+- Page numbers bottom right
+- Navigation: Previous/Next buttons + arrow key support
+
+CODE REQUIREMENTS:
+1. Single HTML file with <style> and <script> tags
+2. Each slide: <div class="slide" data-slide="N" id="slide-N"> with width: 1280px; height: 720px;
+3. **IMPORTANT**: Only slide with class "active" is visible (display: block), all others have display: none
+4. **IMPORTANT**: Calculate and use appropriate font sizes, spacing, and element sizes so ALL content fits within 1280x720px
+5. **IMPORTANT**: Do NOT use overflow: hidden - instead, size content appropriately
+6. JavaScript for prev/next navigation (buttons + arrow keys)
+7. First slide starts with class="slide active"
+8. Clean, semantic HTML
+9. Each slide is completely independent - no overlapping content
+
+REQUIRED CSS STRUCTURE:
+body {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: #000;
+}
+.slide {
+  width: 1280px;
+  height: 720px;
+  background: white;
+  position: absolute;
+  display: none;
+  box-shadow: 0 0 30px rgba(0,0,0,0.5);
+}
+.slide.active {
+  display: block;
+}
+
+CRITICAL CONTENT SIZING RULES - MUST FOLLOW:
+- Available height after title bar (60px): 660px remaining
+- Use margins: 50px left/right, 20px top (below title), 40px bottom
+- Actual content area: 1180px wide x 600px tall
+- Title bar text: 20-22px font, single line
+- Body text: 14-16px for paragraphs, 12-14px for dense content
+- Tables:
+  * Header row: 14px bold
+  * Data rows: 12px regular
+  * Row height: 35-40px
+  * Maximum 7-8 rows total (including header) to fit in 600px height
+  * If more data, split into multiple slides
+- Lists:
+  * Line height: 1.4-1.6
+  * Font: 14-16px
+  * Maximum 8-10 items to fit in 600px height
+  * If more items, split into multiple slides
+- Charts/diagrams: Maximum 500px tall to leave room for title and labels
+- Large numbers: 48-54px (not larger) to ensure they fit with surrounding content
+- Spacing between sections: 20-30px
+
+BEFORE ADDING CONTENT TO A SLIDE:
+1. Calculate total height needed (title + margins + content)
+2. If total > 720px, reduce font sizes OR split into multiple slides
+3. Ensure adequate white space - content should breathe, not be cramped
+4. Test that tallest element doesn't exceed available space
+
+Generate production-ready code following Phase 2 content and Phase 3 visual direction.
+SIZE EVERYTHING TO FIT - do not let content overflow the slide boundaries.
+Return ONLY the complete HTML code, no explanation, no markdown markers.

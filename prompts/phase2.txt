@@ -1,0 +1,9 @@
+Brief: {{formattedBrief}}
+
+Phase 1 output:
+{{phase1Output}}
+
+Here's the data I have:
+{{dataInput}}
+
+Please provide Phase 2: the full slide content breakdown.

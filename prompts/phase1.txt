@@ -1,0 +1,5 @@
+Here's my presentation brief:
+
+{{formattedBrief}}
+
+Please provide Phase 1: the narrative flow and data checklist.

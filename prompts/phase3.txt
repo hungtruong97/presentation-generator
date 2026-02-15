@@ -1,0 +1,6 @@
+Brief: {{formattedBrief}}
+
+Phase 2 slide content:
+{{phase2Output}}
+
+Please provide Phase 3: visual direction for each slide.

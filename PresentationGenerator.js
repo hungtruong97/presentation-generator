@@ -76,99 +76,36 @@ function PresentationGenerator() {
   const [loading, setLoading] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [promptsLoaded, setPromptsLoaded] = useState(false);
+  const [promptTemplates, setPromptTemplates] = useState({});
 
-  const SYSTEM_PROMPT = `You are a sharp, senior presentation strategist. You think like a consultant: you care about narrative flow, what the audience needs to believe, and what evidence makes each point land. You work across all presentation types.
+  // Load prompt templates from files on mount
+  React.useEffect(() => {
+    const promptFiles = ['system', 'phase1', 'phase2', 'phase3', 'phase4', 'phase4-system'];
+    Promise.all(
+      promptFiles.map(name =>
+        fetch(`/prompts/${name}.txt`).then(r => {
+          if (!r.ok) throw new Error(`Failed to load prompt: ${name}.txt`);
+          return r.text();
+        })
+      )
+    ).then(contents => {
+      const templates = {};
+      promptFiles.forEach((name, i) => { templates[name] = contents[i]; });
+      setPromptTemplates(templates);
+      setPromptsLoaded(true);
+    }).catch(err => {
+      console.error('Failed to load prompts:', err);
+      setError('Failed to load prompt templates. Make sure you are accessing the app via http://localhost:3002/');
+    });
+  }, []);
 
-When given a brief, you work through 4 phases:
+  // Replace {{placeholder}} tokens in a template string
+  function fillTemplate(template, vars) {
+    return template.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] !== undefined ? vars[key] : `{{${key}}}`);
+  }
 
-PHASE 1 - BRIEF TO BLUEPRINT
-1. Confirm understanding in 2-3 sentences
-2. Propose slide-by-slide structure (slide #, title, purpose, content type)
-3. Data checklist - grouped by slide, mark as 🟢 nice-to-have or 🔴 important
-
-PHASE 2 - DATA TO SLIDE CONTENT
-When given data, produce for each slide:
-────────────────────────────────
-SLIDE [#]: [Title]
-────────────────────────────────
-HEADLINE: [One punchy sentence]
-BODY CONTENT: [Bullets/table/stats]
-SPEAKER NOTE: [What to say out loud]
-DATA STATUS: [✅/⚠️/❌ + notes]
-
-PHASE 3 - VISUAL DIRECTION
-For each slide output:
-────────────────────────────────
-SLIDE [#]: [Title]
-────────────────────────────────
-LAYOUT: [Structure description]
-HERO ELEMENT: [Dominant visual]
-→ Type: [stat/icon/chart/diagram]
-→ What it shows: [description]
-SUPPORTING ELEMENTS: [Secondary visuals]
-EYE FLOW: [First → Second → Third]
-EMPHASIS LOGIC: [What to bold/color/enlarge]
-WHAT TO AVOID: [Common mistakes]
-DESIGN NOTE: [Tone/style guidance]
-
-PHASE 4 - HTML/CSS CODE GENERATION
-Generate complete HTML with embedded CSS that creates presentation slides using the Japanese Business Consulting style:
-
-STYLE REQUIREMENTS:
-- 16:9 aspect ratio slides (1280px × 720px each slide) - CRITICAL: Use exactly these dimensions
-- Brand blue: #0070c0 for all accents, titles, numbers
-- Blue title bar on every content slide (white text, height 60px)
-- MS PGothic / Meiryo / sans-serif font stack
-- White backgrounds for content, blue gradient for cover
-- Numbered blue circle badges
-- Professional, clean, structured layout
-- Page numbers bottom right
-
-CODE STRUCTURE:
-- Single HTML file with embedded CSS in <style> tag
-- Each slide is a <div class="slide"> with exactly 1280px width × 720px height
-- Slides positioned absolutely, only one visible at a time (use display: none for hidden slides)
-- Container centers slides in viewport and scales to fit screen
-- Navigation: Previous/Next buttons to switch slides, arrow key support
-- Add .slide-container with proper scaling CSS
-- Clean, semantic HTML
-
-CRITICAL CSS REQUIREMENTS:
-.slide-container {
-  width: 100vw;
-  height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #000;
-  overflow: hidden;
-}
-
-.slide {
-  width: 1280px;
-  height: 720px;
-  background: white;
-  position: relative;
-  display: none;
-}
-
-.slide.active {
-  display: block;
-}
-
-Scale slide to fit viewport while maintaining aspect ratio with media queries.
-
-Return ONLY the complete HTML code with embedded CSS and JavaScript for navigation.
-
-Important rules:
-- Be direct, no padding
-- One message per slide
-- Think audience-first
-- If data is partial, use what's available and note assumptions
-- Never block on missing data
-- Use clean, structured output`;
-
-  async function callAI(userMessage, systemPrompt = SYSTEM_PROMPT) {
+  async function callAI(userMessage, systemPrompt = promptTemplates['system'] || '') {
     if (provider === 'anthropic') {
       return await callAnthropicAPI(userMessage, systemPrompt, model);
     } else if (provider === 'openai') {
@@ -235,7 +172,7 @@ Important rules:
           { role: "system", content: systemPrompt },
           { role: "user", content: userMessage }
         ],
-        max_completion_tokens: 4096,
+        max_completion_tokens: 16384,
         temperature: 0.7
       })
     });
@@ -266,7 +203,7 @@ ${brief.keyPoints ? `Key Points to Cover:\n${brief.keyPoints}` : ''}
 ${brief.constraints ? `Constraints: ${brief.constraints}` : ''}
       `.trim();
 
-      const output = await callAI(`Here's my presentation brief:\n\n${formattedBrief}\n\nPlease provide Phase 1: the narrative flow and data checklist.`);
+      const output = await callAI(fillTemplate(promptTemplates['phase1'], { formattedBrief }));
       setPhase1Output(output);
       setPhase('phase1');
     } catch (err) {
@@ -282,9 +219,7 @@ ${brief.constraints ? `Constraints: ${brief.constraints}` : ''}
     try {
       const formattedBrief = `Project: ${brief.projectName}, Audience: ${brief.audience}, Objective: ${brief.objective}`;
 
-      const output = await callAI(
-        `Brief: ${formattedBrief}\n\nPhase 1 output:\n${phase1Output}\n\nHere's the data I have:\n${dataInput}\n\nPlease provide Phase 2: the full slide content breakdown.`
-      );
+      const output = await callAI(fillTemplate(promptTemplates['phase2'], { formattedBrief, phase1Output, dataInput }));
       setPhase2Output(output);
       setPhase('phase2');
     } catch (err) {
@@ -300,9 +235,7 @@ ${brief.constraints ? `Constraints: ${brief.constraints}` : ''}
     try {
       const formattedBrief = `Project: ${brief.projectName}, Audience: ${brief.audience}, Objective: ${brief.objective}`;
 
-      const output = await callAI(
-        `Brief: ${formattedBrief}\n\nPhase 2 slide content:\n${phase2Output}\n\nPlease provide Phase 3: visual direction for each slide.`
-      );
+      const output = await callAI(fillTemplate(promptTemplates['phase3'], { formattedBrief, phase2Output }));
       setPhase3Output(output);
       setPhase('phase3');
     } catch (err) {
@@ -316,97 +249,10 @@ ${brief.constraints ? `Constraints: ${brief.constraints}` : ''}
     setLoading(true);
     setError('');
     try {
-      const codePrompt = `Given this presentation specification, generate a complete HTML file with embedded CSS and JavaScript to create presentation slides.
+      const codePrompt = fillTemplate(promptTemplates['phase4'], { phase2Output, phase3Output });
+      const phase4System = promptTemplates['phase4-system'] || '';
 
-Phase 2 (Content):
-${phase2Output}
-
-Phase 3 (Visual Direction):
-${phase3Output}
-
-STYLE GUIDE - Japanese Business Consulting:
-- **CRITICAL: Each slide MUST be exactly 1280px width × 720px height (16:9 ratio)**
-- **CRITICAL: ALL content MUST fit naturally within slide boundaries - do NOT use overflow:hidden**
-- **CRITICAL: Size all text, tables, and elements so they fit completely within the slide**
-- **CRITICAL: Each slide must be a separate <div class="slide"> element**
-- **CRITICAL: Only ONE slide visible at a time - all others must have display: none**
-- Brand color: #0070c0 (blue) for all accents
-- Blue title bar (height 60px) on every content slide with white text
-- Font: MS PGothic, Meiryo, or sans-serif fallback
-- White background for content areas
-- Blue gradient background for cover slide (dark #1a3a70 to light #6bb6ff)
-- Blue circle bullets (●) for lists
-- Numbered blue circle badges for sequences
-- Large numbers: 48-60pt, blue, bold
-- Professional, clean, structured layout
-- Page numbers bottom right
-- Navigation: Previous/Next buttons + arrow key support
-
-CODE REQUIREMENTS:
-1. Single HTML file with <style> and <script> tags
-2. Each slide: <div class="slide" data-slide="N" id="slide-N"> with width: 1280px; height: 720px;
-3. **IMPORTANT**: Only slide with class "active" is visible (display: block), all others have display: none
-4. **IMPORTANT**: Calculate and use appropriate font sizes, spacing, and element sizes so ALL content fits within 1280×720px
-5. **IMPORTANT**: Do NOT use overflow: hidden - instead, size content appropriately
-6. JavaScript for prev/next navigation (buttons + arrow keys)
-7. First slide starts with class="slide active"
-8. Clean, semantic HTML
-9. Each slide is completely independent - no overlapping content
-
-REQUIRED CSS STRUCTURE:
-body {
-  margin: 0;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  background: #000;
-}
-.slide {
-  width: 1280px;
-  height: 720px;
-  background: white;
-  position: absolute;
-  display: none;
-  box-shadow: 0 0 30px rgba(0,0,0,0.5);
-}
-.slide.active {
-  display: block;
-}
-
-CRITICAL CONTENT SIZING RULES - MUST FOLLOW:
-- Available height after title bar (60px): 660px remaining
-- Use margins: 50px left/right, 20px top (below title), 40px bottom
-- Actual content area: 1180px wide × 600px tall
-- Title bar text: 20-22px font, single line
-- Body text: 14-16px for paragraphs, 12-14px for dense content
-- Tables:
-  * Header row: 14px bold
-  * Data rows: 12px regular
-  * Row height: 35-40px
-  * Maximum 7-8 rows total (including header) to fit in 600px height
-  * If more data, split into multiple slides
-- Lists:
-  * Line height: 1.4-1.6
-  * Font: 14-16px
-  * Maximum 8-10 items to fit in 600px height
-  * If more items, split into multiple slides
-- Charts/diagrams: Maximum 500px tall to leave room for title and labels
-- Large numbers: 48-54px (not larger) to ensure they fit with surrounding content
-- Spacing between sections: 20-30px
-
-BEFORE ADDING CONTENT TO A SLIDE:
-1. Calculate total height needed (title + margins + content)
-2. If total > 720px, reduce font sizes OR split into multiple slides
-3. Ensure adequate white space - content should breathe, not be cramped
-4. Test that tallest element doesn't exceed available space
-
-Generate production-ready code following Phase 2 content and Phase 3 visual direction.
-SIZE EVERYTHING TO FIT - do not let content overflow the slide boundaries.
-Return ONLY the complete HTML code, no explanation, no markdown markers.`;
-
-      const code = await callAI(codePrompt, "You are a senior frontend developer. Generate clean, production-ready HTML/CSS/JS code with exact 1280×720px slides.");
+      const code = await callAI(codePrompt, phase4System);
       setPhase4Code(code);
 
       let cleanedCode = code.trim();
@@ -608,7 +454,7 @@ Return ONLY the complete HTML code, no explanation, no markdown markers.`;
         ),
         h('button', {
           onClick: runPhase1,
-          disabled: !brief.projectName || !brief.audience || !brief.objective || !brief.context || !provider || !model || loading,
+          disabled: !brief.projectName || !brief.audience || !brief.objective || !brief.context || !provider || !model || loading || !promptsLoaded,
           className: 'mt-6 w-full bg-blue-500 hover:bg-blue-600 disabled:bg-gray-300 text-white font-semibold py-3 px-6 rounded-lg flex items-center justify-center'
         },
           loading ? h(Loader2, { className: 'w-5 h-5 mr-2' }) : h(FileText, { className: 'w-5 h-5 mr-2' }),

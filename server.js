@@ -1,8 +1,22 @@
 // Simple proxy server to handle Anthropic and OpenAI API calls and avoid CORS issues
+// Also serves static files so the app can be accessed at http://localhost:3002/
 const http = require('http');
 const https = require('https');
+const fs = require('fs');
+const path = require('path');
 
 const PORT = 3002;
+
+const MIME_TYPES = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+};
 
 const server = http.createServer((req, res) => {
   // Enable CORS for all origins
@@ -14,6 +28,35 @@ const server = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(200);
     res.end();
+    return;
+  }
+
+  // Serve static files for GET requests
+  if (req.method === 'GET') {
+    let filePath = req.url === '/' ? '/index.html' : req.url;
+    // Remove query string
+    filePath = filePath.split('?')[0];
+    const fullPath = path.join(__dirname, filePath);
+
+    // Prevent directory traversal
+    if (!fullPath.startsWith(__dirname)) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+
+    const ext = path.extname(fullPath);
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+    fs.readFile(fullPath, (err, data) => {
+      if (err) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': contentType });
+      res.end(data);
+    });
     return;
   }
 
@@ -92,9 +135,10 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n🚀 Proxy server running on http://localhost:${PORT}`);
+  console.log(`\n🚀 Server running on http://localhost:${PORT}`);
+  console.log(`\n📂 Open the app: http://localhost:${PORT}/`);
   console.log(`\n📡 Proxying requests to:`);
   console.log(`   - Anthropic API: POST http://localhost:${PORT}/api/anthropic`);
   console.log(`   - OpenAI API: POST http://localhost:${PORT}/api/openai`);
-  console.log(`\n✨ CORS issues resolved! Your frontend can now make API calls.\n`);
+  console.log(`\n📝 Prompts can be edited in the prompts/ folder\n`);
 });
