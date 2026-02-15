@@ -1,0 +1,9 @@
+version: '3.8'
+
+services:
+  proxy:
+    build: .
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+    container_name: presentation-proxy

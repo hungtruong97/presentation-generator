@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Presentation Generator</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    // Initialize CONFIG from localStorage if available
+    (function() {
+      const savedKeys = localStorage.getItem('apiKeys');
+      const savedProvider = localStorage.getItem('defaultProvider');
+
+      if (savedKeys) {
+        try {
+          const parsedKeys = JSON.parse(savedKeys);
+          window.CONFIG = {
+            ANTHROPIC_API_KEY: parsedKeys.anthropic || '',
+            OPENAI_API_KEY: parsedKeys.openai || '',
+            DEFAULT_PROVIDER: savedProvider || 'anthropic'
+          };
+        } catch (e) {
+          window.CONFIG = {
+            ANTHROPIC_API_KEY: '',
+            OPENAI_API_KEY: '',
+            DEFAULT_PROVIDER: 'anthropic'
+          };
+        }
+      } else {
+        window.CONFIG = {
+          ANTHROPIC_API_KEY: '',
+          OPENAI_API_KEY: '',
+          DEFAULT_PROVIDER: 'anthropic'
+        };
+      }
+    })();
+  </script>
+
+  <script src="Settings.js"></script>
+  <script src="PresentationGenerator.js"></script>
+</body>
+</html>
